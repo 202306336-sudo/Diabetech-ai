@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diabetech AI | Critical Guard v5.0</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --neon-blue: #00d2ff; --neon-green: #39ff14; --neon-red: #ff3131;
+            --neon-yellow: #fbff00; --bg-dark: #0a0b10; --card-bg: #161b22;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif; background: var(--bg-dark);
+            color: #f0f6fc; margin: 0; display: flex; flex-direction: column; min-height: 100vh;
+        }
+
+        #authSection {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-dark); z-index: 2000; display: flex; align-items: center; justify-content: center;
+        }
+        .login-card {
+            background: var(--card-bg); padding: 40px; border-radius: 15px;
+            border: 1px solid var(--neon-blue); width: 90%; max-width: 350px; text-align: center;
+        }
+
+        .dashboard { max-width: 1300px; margin: 0 auto; padding: 20px; width: 100%; box-sizing: border-box; }
+        header { border-bottom: 2px solid var(--neon-blue); padding-bottom: 15px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+        .card { background: var(--card-bg); border: 1px solid #30363d; border-radius: 12px; padding: 20px; position: relative; }
+        
+        .metric { font-size: 3rem; font-weight: bold; color: var(--neon-green); margin: 10px 0; }
+        .ptau-metric { color: var(--neon-yellow); font-size: 2.5rem; }
+        
+        input, select {
+            width: 100%; padding: 12px; margin: 10px 0; border-radius: 6px;
+            border: 1px solid #333; background: #0d1117; color: white; box-sizing: border-box;
+        }
+
+        button { 
+            background: var(--neon-blue); color: black; border: none; padding: 12px 20px; 
+            border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.3s;
+        }
+
+        .ai-panel { background: rgba(0, 210, 255, 0.05); border-left: 4px solid var(--neon-blue); padding: 15px; border-radius: 4px; margin-top: 15px; font-size: 0.85rem; }
+
+        .log-alert { color: var(--neon-red); font-size: 0.7rem; font-weight: bold; margin-top: 5px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { text-align: left; color: var(--neon-blue); padding: 10px; border-bottom: 1px solid #30363d; font-size: 0.8rem; }
+        td { padding: 10px; border-bottom: 1px solid #21262d; font-size: 0.8rem; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="authSection">
+        <div class="login-card">
+            <h1 style="color: var(--neon-blue); margin: 0;">DIABETECH</h1>
+            <p style="color: #8b949e; font-size: 0.8rem; margin-bottom: 25px;">Bio-Intelligence Security Access</p>
+            <input type="text" id="userInput" placeholder="Usuario">
+            <input type="password" id="passInput" placeholder="Contraseña">
+            <button style="width: 100%;" onclick="login()">ACCEDER AL NÚCLEO</button>
+        </div>
+    </div>
+
+    <div id="mainSection" class="dashboard hidden">
+        <header>
+            <div>
+                <h1 style="margin:0; color: var(--neon-blue);">DIABETECH <small style="color:white; font-size: 0.8rem;">v5.0 CRITICAL FILTER</small></h1>
+                <span id="userDisplay" style="color: #8b949e; font-size: 0.8rem;"></span>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button onclick="exportarPDF()" style="background: white;">📥 Exportar PDF Crítico</button>
+                <button onclick="location.reload()" style="background: var(--neon-red); color: white;">Cerrar</button>
+            </div>
+        </header>
+
+        <div class="grid">
+            <div class="card">
+                <h3>💊 Medicación e IA</h3>
+                <select id="currentMed" onchange="analizarInteracciones()">
+                    <option value="none">Ninguno (Control Base)</option>
+                    <option value="metformina">Metformina</option>
+                    <option value="corticoides">Corticoides (Prednisona)</option>
+                    <option value="beta_bloq">Beta-bloqueadores</option>
+                </select>
+                <div id="medAlert" class="ai-panel">Analizando...</div>
+            </div>
+
+            <div class="card">
+                <h3>🩸 Sensor Glucosa</h3>
+                <div class="metric"><span id="txtGlucosa">100</span> <small style="font-size: 1rem; color: #8b949e;">mg/dL</small></div>
+                <input type="range" id="rngGlucosa" min="30" max="350" value="100" oninput="controladorBio(this.value)">
+                <div id="logStatus" class="log-alert"></div>
+            </div>
+
+            <div class="card">
+                <h3>🧠 Sensor ptau217</h3>
+                <div class="ptau-metric"><span id="txtPtau">--</span> <small style="font-size: 0.9rem; color: #8b949e;">pg/mL</small></div>
+                <button style="width: 100%; background: var(--neon-yellow); color: black;" onclick="escanearPtau()">ESCÁNER TAU</button>
+                <div id="ptauStatus" class="log-alert"></div>
+            </div>
+        </div>
+
+        <div class="grid" style="margin-top: 20px;">
+            <div class="card">
+                <h3>🥗 Plan Personalizado</h3>
+                <p><b>Dieta:</b> <span id="dietTxt">Balanceada</span></p>
+                <p><b>Ejercicio:</b> <span id="exerciseTxt">Normal</span></p>
+            </div>
+            <div class="card" style="grid-column: span 2;">
+                <h3>📈 Gráfico de Eventos</h3>
+                <div style="height: 180px;"><canvas id="biograph"></canvas></div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 25px;">
+            <h3>📊 Registro de Eventos Críticos (G $\le$ 54 | G > 118 | Tau $\ge$ 0.18)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Hora</th>
+                        <th>Estado</th>
+                        <th>Glucosa</th>
+                        <th>Insulina</th>
+                        <th>ptau217</th>
+                    </tr>
+                </thead>
+                <tbody id="tableLogs"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = "";
+        let chart;
+        let factorSensibilidad = 45;
+        const TARGET = 100;
+
+        function login() {
+            if(document.getElementById('userInput').value && document.getElementById('passInput').value) {
+                currentUser = document.getElementById('userInput').value;
+                document.getElementById('authSection').classList.add('hidden');
+                document.getElementById('mainSection').classList.remove('hidden');
+                document.getElementById('userDisplay').innerText = `ID: ${currentUser} | Sistema Activo`;
+                initChart();
+                analizarInteracciones();
+            }
+        }
+
+        function analizarInteracciones() {
+            const med = document.getElementById('currentMed').value;
+            const data = {
+                none: {f: 45, m: "Parámetros estándar."},
+                metformina: {f: 50, m: "Metformina: Sensibilidad mejorada. Dosis suave."},
+                corticoides: {f: 30, m: "Corticoides: Resistencia alta. Dosis agresiva activa."},
+                beta_bloq: {f: 45, m: "Beta-bloq: ¡Alerta! Síntomas de hipoglucemia ocultos."}
+            };
+            factorSensibilidad = data[med].f;
+            document.getElementById('medAlert').innerText = data[med].m;
+            controladorBio(document.getElementById('rngGlucosa').value);
+        }
+
+        function controladorBio(val) {
+            const g = parseInt(val);
+            document.getElementById('txtGlucosa').innerText = g;
+            let dosis = g > TARGET ? ((g - TARGET) / factorSensibilidad).toFixed(2) : 0;
+            
+            // Actualizar Interfaz (Consejos)
+            actualizarConsejos(g);
+
+            // FILTRO CRÍTICO DE GUARDADO (Glucosa)
+            if (g <= 54 || g > 118) {
+                registrarEvento("CRÍTICO GLUCOSA", g, dosis, document.getElementById('txtPtau').innerText);
+                document.getElementById('logStatus').innerText = "⚠️ EVENTO REGISTRADO";
+            } else {
+                document.getElementById('logStatus').innerText = "✓ Rango Estable (No registrado)";
+            }
+            updateChart(g);
+        }
+
+        function escanearPtau() {
+            const pVal = (Math.random() * 0.5).toFixed(2); // Simulación
+            document.getElementById('txtPtau').innerText = pVal;
+
+            // FILTRO CRÍTICO DE GUARDADO (ptau217)
+            if (parseFloat(pVal) >= 0.18) {
+                registrarEvento("CRÍTICO TAU", document.getElementById('txtGlucosa').innerText, "N/A", pVal);
+                document.getElementById('ptauStatus').innerText = "⚠️ TAU ALTO REGISTRADO";
+            } else {
+                document.getElementById('ptauStatus').innerText = "✓ Nivel Bajo (No registrado)";
+            }
+        }
+
+        function actualizarConsejos(g) {
+            const dt = document.getElementById('dietTxt');
+            const ex = document.getElementById('exerciseTxt');
+            if(g > 118) { dt.innerText = "Ayuno intermitente/Fibra"; ex.innerText = "Caminata vigorosa"; dt.style.color = "var(--neon-red)"; }
+            else if(g <= 54) { dt.innerText = "Glucosa pura inmediata"; ex.innerText = "Reposo absoluto"; dt.style.color = "var(--neon-red)"; }
+            else { dt.innerText = "Balanceada"; ex.innerText = "Normal"; dt.style.color = "var(--neon-green)"; }
+        }
+
+        function registrarEvento(status, g, i, p) {
+            const table = document.getElementById('tableLogs');
+            const row = `<tr>
+                <td>${new Date().toLocaleTimeString()}</td>
+                <td style="color:var(--neon-red)">${status}</td>
+                <td>${g} mg/dL</td>
+                <td>${i} U</td>
+                <td>${p}</td>
+            </tr>`;
+            table.innerHTML = row + table.innerHTML;
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('biograph').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: 'Glucosa', data: [], borderColor: '#00d2ff', tension: 0.3 }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function updateChart(v) {
+            chart.data.labels.push(new Date().toLocaleTimeString());
+            chart.data.datasets[0].data.push(v);
+            if(chart.data.labels.length > 10) { chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
+            chart.update();
+        }
+
+        async function exportarPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text("DIABETECH AI - REPORTE DE EVENTOS CRÍTICOS", 14, 20);
+            doc.setFontSize(10);
+            doc.text(`Paciente: ${currentUser} | Solo datos fuera de márgenes de seguridad.`, 14, 30);
+            
+            doc.autoTable({
+                startY: 40,
+                head: [['Hora', 'Estado', 'Glucosa', 'Insulina', 'ptau217']],
+                body: Array.from(document.querySelectorAll('#tableLogs tr')).map(tr => 
+                    Array.from(tr.querySelectorAll('td')).map(td => td.innerText)
+                )
+            });
+            doc.save(`Critico_Diabetech_${currentUser}.pdf`);
+        }
+    </script>
+</body>
+</html>
